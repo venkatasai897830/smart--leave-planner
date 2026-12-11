@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Smart Leave Planner</title>
+<meta name="claude:search" content="Smart Leave Planner is a web tool that finds the smartest days to take leave. You enter a year, how many leave days you have and a holiday list, and it shows the longest breaks and a month calendar. Similar to a bridge day or long weekend planner.">
+<style>
+:root{--bg:#f6f8fb;--card:#fff;--ink:#1b2430;--mute:#5d6b7c;--line:#dde3ea;--brand:#0b6e6e;--leave:#e8590c;--hol:#2f9e44;--wk:#e9edf2;--onbrand:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10171f;--card:#18222d;--ink:#e8edf3;--mute:#9aa8b8;--line:#2a3745;--brand:#35c2b8;--leave:#ff8a4c;--hol:#5fd47a;--wk:#233140;--onbrand:#08201e;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10171f;--card:#18222d;--ink:#e8edf3;--mute:#9aa8b8;--line:#2a3745;--brand:#35c2b8;--leave:#ff8a4c;--hol:#5fd47a;--wk:#233140;--onbrand:#08201e;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Calibri,Arial,sans-serif}
+main{max-width:920px;margin:0 auto;padding:20px 16px 40px}
+h1{margin:0 0 4px;font-size:1.8rem}h2{font-size:1.15rem;margin:0 0 10px}
+.sub{color:var(--mute);margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
+.row{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end}
+label{display:flex;flex-direction:column;font-size:.85rem;color:var(--mute);gap:4px}
+input[type=number],select,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+input[type=number]{width:110px}
+textarea{width:100%;min-height:150px;font-family:"Courier New",monospace;font-size:.85rem}
+.chk{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:.95rem}
+button{font:inherit;font-weight:700;background:var(--brand);color:var(--onbrand);border:0;border-radius:10px;padding:10px 20px;cursor:pointer}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--mute);font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:12px}
+.stat{background:var(--bg);border-radius:10px;padding:10px;text-align:center}
+.stat b{display:block;font-size:1.7rem;color:var(--brand)}
+.apply{margin:8px 0 0;color:var(--mute)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:.85rem;color:var(--mute);margin-bottom:10px}
+.dot{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.cal{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.m{border:1px solid var(--line);border-radius:10px;padding:8px}
+.m h3{margin:0 0 6px;font-size:.95rem}
+.g{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center;font-size:.75rem}
+.g span{padding:3px 0;border-radius:4px}
+.g .h{color:var(--mute);font-weight:700}
+.g .w{background:var(--wk);color:var(--mute)}
+.g .hol{background:var(--hol);color:#fff;font-weight:700}
+.g .lv{background:var(--leave);color:#fff;font-weight:700}
+.note{font-size:.85rem;color:var(--mute)}
+</style>
+</head>
+<body>
+<main>
+<h1>Smart Leave Planner</h1>
+<p class="sub">Find the smartest days to take leave: bridge weekends and holidays to get the longest breaks. Python Programming Hackathon, Malla Reddy Technical Campus.</p>
+
+<section class="card">
+<div class="row">
+<label>Year<select id="year"><option>2026</option><option selected>2027</option><option>2028</option></select></label>
+<label>Leave days you have<input type="number" id="leaves" min="1" max="30" value="10"></label>
+<label class="chk"><input type="checkbox" id="sun"> Saturday is a working day</label>
+<button id="go">Find best days</button>
+</div>
+<h2 style="margin-top:16px">Holiday list <span class="note">(one per line: YYYY-MM-DD,name — edit using your official calendar)</span></h2>
+<textarea id="hol" spellcheck="false">2027-01-01,New Year’s Day
+2027-01-14,Bhogi
+2027-01-15,Sankranti / Pongal
+2027-01-26,Republic Day
+2027-04-14,Dr. B.R. Ambedkar Jayanti
+2027-08-15,Independence Day
+2027-10-02,Gandhi Jayanti
+2027-10-28,Naraka Chaturdashi
+2027-10-29,Deepavali
+2027-12-24,Christmas Eve
+2027-12-25,Christmas
+2027-12-26,Boxing Day</textarea>
+</section>
+
+<div id="out"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const key=d=>d.toISOString().slice(0,10);
+const fmt=d=>d.toLocaleDateString("en-GB",{weekday:"short",day:"2-digit",month:"short",timeZone:"UTC"}).replace(",","");
+
+function loadHolidays(text){
+  const h={};
+  text.split("\n").forEach(l=>{
+    l=l.trim(); if(!l||l[0]==="#"||l.startsWith("date")) return;
+    const i=l.indexOf(","); if(i<0) return;
+    const k=l.slice(0,i).trim();
+    if(/^\d{4}-\d{2}-\d{2}$/.test(k)) h[k]=l.slice(i+1).trim();
+  });
+  return h;
+}
+function buildYear(year,hol,sunOnly){
+  const days=[],off=[];
+  for(let d=new Date(Date.UTC(year,0,1));d.getUTCFullYear()===year;d=new Date(d.getTime()+864e5)){
+    const wd=(d.getUTCDay()+6)%7;                       // Mon=0 ... Sun=6
+    days.push(d); off.push(sunOnly?wd===6:wd>=5||key(d) in hol);
+    if(sunOnly&&key(d) in hol) off[off.length-1]=true;
+  }
+  return {days,off};
+}
+function findWindows(days,off,hol,maxLeave){
+  const n=days.length,wb=[0];
+  off.forEach(f=>wb.push(wb[wb.length-1]+(f?0:1)));
+  const idx=[];off.forEach((f,i)=>f&&idx.push(i));
+  const out=[];
+  for(const i of idx){
+    if(i>0&&off[i-1]) continue;
+    for(const j of idx){
+      if(j<i) continue;
+      const leave=wb[j+1]-wb[i];
+      if(leave>maxLeave) break;
+      if(leave===0) continue;
+      if(j<n-1&&off[j+1]) continue;
+      const length=j-i+1,names=[],ld=[];
+      for(let k=i;k<=j;k++){ if(key(days[k]) in hol) names.push(hol[key(days[k])]); if(!off[k]) ld.push(days[k]); }
+      out.push({start:days[i],end:days[j],s:i,e:j,length,leave,bonus:length-leave,ratio:length/leave,leaveDates:ld,names});
+    }
+  }
+  return out;
+}
+function bestPlan(windows,budget){
+  const ws=[...windows].sort((a,b)=>a.e-b.e),m=ws.length;
+  const ends=ws.map(w=>w.e);
+  const lower=x=>{let lo=0,hi=ends.length;while(lo<hi){const mid=(lo+hi)>>1;ends[mid]<x?lo=mid+1:hi=mid;}return lo;};
+  const prev=ws.map(w=>lower(w.s));
+  const dp=Array.from({length:m+1},()=>new Array(budget+1).fill(0));
+  for(let k=1;k<=m;k++){
+    const w=ws[k-1],score=w.bonus*1000+w.length;
+    for(let b=0;b<=budget;b++){
+      dp[k][b]=dp[k-1][b];                              // skip this break
+      if(w.leave<=b) dp[k][b]=Math.max(dp[k][b],score+dp[prev[k-1]][b-w.leave]); // or take it
+    }
+  }
+  const chosen=[];let k=m,b=budget;
+  while(k>0){
+    if(dp[k][b]!==dp[k-1][b]){const w=ws[k-1];chosen.push(w);b-=w.leave;k=prev[k-1];}
+    else k--;
+  }
+  return chosen.sort((a,b)=>a.s-b.s);
+}
+const table=ws=>`<div class="scroll"><table><tr><th>From</th><th>To</th><th>Days off</th><th>Leave</th><th>Ratio</th><th>Holidays</th></tr>`+
+  ws.map(w=>`<tr><td>${fmt(w.start)}</td><td>${fmt(w.end)}</td><td>${w.length}</td><td>${w.leave}</td><td>${w.ratio.toFixed(2)}</td><td>${w.names.join(", ")||"weekend only"}</td></tr>`).join("")+`</table></div>`;
+
+function calendar(year,days,off,hol,plan){
+  const lv=new Set(plan.flatMap(w=>w.leaveDates.map(key)));
+  const names=["January","February","March","April","May","June","July","August","September","October","November","December"];
+  let html="";
+  for(let mo=0;mo<12;mo++){
+    const first=new Date(Date.UTC(year,mo,1)),pad=(first.getUTCDay()+6)%7;
+    let cells=["Mo","Tu","We","Th","Fr","Sa","Su"].map(x=>`<span class="h">${x}</span>`).join("")+"<span></span>".repeat(pad);
+    for(let d=new Date(first);d.getUTCMonth()===mo;d=new Date(d.getTime()+864e5)){
+      const k=key(d),i=Math.round((d-days[0])/864e5);
+      const c=lv.has(k)?"lv":(k in hol)?"hol":off[i]?"w":"";
+      cells+=`<span class="${c}" title="${hol[k]||""}">${d.getUTCDate()}</span>`;
+    }
+    html+=`<div class="m"><h3>${names[mo]}</h3><div class="g">${cells}</div></div>`;
+  }
+  return html;
+}
+function run(){
+  const year=+$("year").value,budget=Math.max(1,Math.min(30,+$("leaves").value||1));
+  const hol=loadHolidays($("hol").value);
+  const {days,off}=buildYear(year,hol,$("sun").checked);
+  const wins=findWindows(days,off,hol,Math.min(budget,5));
+  const top=[...wins].sort((a,b)=>b.ratio-a.ratio||b.length-a.length).slice(0,8);
+  const plan=bestPlan(wins,budget);
+  const used=plan.reduce((s,w)=>s+w.leave,0),total=plan.reduce((s,w)=>s+w.length,0);
+  const apply=plan.map(w=>w.leaveDates.map(d=>d.toLocaleDateString("en-GB",{day:"2-digit",month:"short",weekday:"short",timeZone:"UTC"})).join(", "));
+  $("out").innerHTML=
+   `<section class="card"><h2>Best plan for ${budget} leave days in ${year}</h2>
+    <div class="stats"><div class="stat"><b>${used}</b>leave days used</div><div class="stat"><b>${total}</b>days off</div><div class="stat"><b>${total-used}</b>free bonus days</div><div class="stat"><b>${used?(total/used).toFixed(2):"0"}</b>days off per leave</div></div>
+    ${plan.length?table(plan):"<p>No useful break found. Add holidays to the list.</p>"}
+    ${plan.length?`<p class="apply"><b>Apply leave on:</b> ${apply.join(" · ")}</p>`:""}</section>
+    <section class="card"><h2>Top breaks (best days off per leave day)</h2>${top.length?table(top):"<p>None found.</p>"}</section>
+    <section class="card"><h2>Calendar ${year}</h2>
+    <div class="legend"><span><i class="dot" style="background:var(--leave)"></i>Take leave</span><span><i class="dot" style="background:var(--hol)"></i>Holiday</span><span><i class="dot" style="background:var(--wk)"></i>Weekend</span></div>
+    <div class="cal">${calendar(year,days,off,hol,plan)}</div></section>`;
+}
+$("go").onclick=run;run();
+</script>
+</body>
+</html>
